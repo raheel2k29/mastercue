@@ -272,7 +272,7 @@ function CueCustomizerContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Sticky Live Cue Preview Studio (Always in View) */}
           <div className="lg:col-span-7 lg:sticky lg:top-20 space-y-4">
-            {/* Live 2304px Studio Preview Canvas */}
+            {/* Live Studio Preview Canvas */}
             <CueCanvasPreview cue={cue} />
 
             {/* Quick Specs & Instant Checkout Strip */}

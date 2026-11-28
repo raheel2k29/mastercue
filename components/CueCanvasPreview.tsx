@@ -330,7 +330,7 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
         <div className="flex items-center gap-2">
           <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
           <span className="text-xs font-semibold tracking-wider text-slate-700 uppercase">
-            Live 2304px Studio Preview
+            Live Studio Preview
           </span>
           {cue.engraving && (
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
@@ -392,7 +392,7 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
         {loading && (
           <div className="absolute inset-0 bg-white/75 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-2 text-slate-700 transition-opacity">
             <Loader2 className="w-8 h-8 animate-spin text-amber-600" />
-            <span className="text-xs font-semibold tracking-wide">Rendering Cue Layers...</span>
+            <span className="text-xs font-semibold tracking-wide">Crafting your custom cue preview...</span>
           </div>
         )}
 

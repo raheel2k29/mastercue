@@ -67,7 +67,7 @@ function OrderSuccessContent() {
       <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center space-y-3">
         <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
         <p className="text-sm font-semibold tracking-wide text-slate-300">
-          Confirming Stripe Live Payment & Generating Workshop Build Sheet...
+          Confirming your payment &amp; preparing workshop build sheet...
         </p>
       </div>
     );
