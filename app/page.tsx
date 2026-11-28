@@ -12,6 +12,7 @@ import { CueCanvasPreview } from '@/components/CueCanvasPreview';
 import { CustomizerOptions } from '@/components/CustomizerOptions';
 import { CheckoutModal } from '@/components/CheckoutModal';
 import { CustomerAuthModal } from '@/components/CustomerAuthModal';
+import { ConsultationModal } from '@/components/ConsultationModal';
 import { PricingProvider, usePricing } from '@/context/PricingContext';
 import {
   Sparkles,
@@ -29,6 +30,7 @@ import {
   Clock,
   Zap,
   X,
+  Headphones,
 } from 'lucide-react';
 
 function CueCustomizerContent() {
@@ -40,6 +42,7 @@ function CueCustomizerContent() {
   const [showLeadTimeModal, setShowLeadTimeModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showConsultationModal, setShowConsultationModal] = useState(false);
   const [customer, setCustomer] = useState<{ id: string; email: string; fullName: string } | null>(null);
   const [highlightShaftTrigger, setHighlightShaftTrigger] = useState(0);
 
@@ -217,6 +220,16 @@ function CueCustomizerContent() {
               <span className="hidden sm:inline">Specs</span>
             </button>
             <button
+              id="top-talk-craftsman-btn"
+              onClick={() => setShowConsultationModal(true)}
+              title="Talk Through Your Custom Build with our Master Craftsman"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-xs transition active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+            >
+              <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950 shrink-0" />
+              <span className="hidden sm:inline">Talk to Craftsman</span>
+              <span className="sm:hidden">Consult</span>
+            </button>
+            <button
               onClick={() => {
                 if (customer) {
                   router.push('/account');
@@ -342,6 +355,32 @@ function CueCustomizerContent() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
+            </div>
+
+            {/* Craftsman 1-on-1 Consultation Reassurance Banner */}
+            <div className="flex items-center justify-between flex-wrap gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-100/40 to-amber-50 border border-amber-200 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
+                  <Headphones className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">
+                    Want to talk through your configuration with our Master Craftsman?
+                  </span>
+                  <span className="text-[11px] text-slate-600 leading-tight block mt-0.5 truncate sm:whitespace-normal">
+                    Free 1-on-1 advice on shaft taper, timber grain, balance point, or joint styles before building.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="banner-talk-craftsman-btn"
+                onClick={() => setShowConsultationModal(true)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              >
+                <span>Book Free Call</span>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+              </button>
             </div>
 
             {/* Live Studio Bespoke Build Sheet (Real-time Specs) - Desktop Only (Mobile uses floating "View Summary" modal) */}
@@ -1007,6 +1046,7 @@ function CueCustomizerContent() {
         cue={cue}
         price={price}
         customer={customer}
+        onOpenConsultation={() => setShowConsultationModal(true)}
       />
 
       {/* Customer Sign In / Sign Up / Track Modal Popup */}
@@ -1014,6 +1054,15 @@ function CueCustomizerContent() {
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
         onAuthSuccess={(c) => setCustomer(c)}
+      />
+
+      {/* 1-on-1 Craftsman Consultation Modal */}
+      <ConsultationModal
+        isOpen={showConsultationModal}
+        onClose={() => setShowConsultationModal(false)}
+        cue={cue}
+        estimatedPrice={price.total}
+        customer={customer}
       />
     </div>
   );

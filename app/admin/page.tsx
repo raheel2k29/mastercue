@@ -43,7 +43,11 @@ import {
   Calendar,
   Clock,
   CheckCircle,
+  Headphones,
+  MessageSquare,
+  Video,
 } from 'lucide-react';
+import { ConsultationRecord } from '@/types/consultation';
 
 export default function AdminPricingPage() {
   const router = useRouter();
@@ -71,14 +75,18 @@ export default function AdminPricingPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'orders' | 'users' | 'shafts' | 'splices' | 'joints' | 'cases' | 'plates' | 'simulator'
+    'orders' | 'consultations' | 'users' | 'shafts' | 'splices' | 'joints' | 'cases' | 'plates' | 'simulator'
   >('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [loadingConsultations, setLoadingConsultations] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<OrderRecord | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [updatingConsultationId, setUpdatingConsultationId] = useState<string | null>(null);
+  const [consultationFilter, setConsultationFilter] = useState<'all' | 'pending' | 'contacted' | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<
     'all' | 'priority' | 'pending' | 'in_crafting' | 'shipped' | 'completed'
@@ -213,6 +221,54 @@ export default function AdminPricingPage() {
     }
   };
 
+  // Fetch craftsman consultation requests
+  const fetchConsultations = async () => {
+    try {
+      setLoadingConsultations(true);
+      const res = await fetch(`/api/admin/consultations?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.consultations)) {
+        setConsultations(data.consultations);
+      }
+    } catch (err) {
+      console.error('Failed to fetch consultations:', err);
+    } finally {
+      setLoadingConsultations(false);
+    }
+  };
+
+  // Update consultation status & notes
+  const handleUpdateConsultationStatus = async (
+    id: string,
+    newStatus: 'pending' | 'contacted' | 'completed' | 'cancelled',
+    adminNotes?: string
+  ) => {
+    try {
+      setUpdatingConsultationId(id);
+      const res = await fetch('/api/admin/consultations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: newStatus, adminNotes }),
+      });
+      const data = await res.json();
+      if (data.success && data.consultation) {
+        setConsultations((prev) =>
+          prev.map((c) => (c.id === id ? data.consultation : c))
+        );
+      }
+    } catch (err) {
+      console.error('Failed to update consultation:', err);
+    } finally {
+      setUpdatingConsultationId(null);
+    }
+  };
+
   // Auth check on mount
   useEffect(() => {
     const checkAuthAndLoad = async () => {
@@ -228,7 +284,7 @@ export default function AdminPricingPage() {
         if (meData.dbStatus) {
           setDbStatus(meData.dbStatus);
         }
-        await Promise.all([loadConfig(), fetchOrders(), fetchCustomers()]);
+        await Promise.all([loadConfig(), fetchOrders(), fetchCustomers(), fetchConsultations()]);
       } catch (e) {
         router.push('/admin/login');
       } finally {
@@ -650,6 +706,38 @@ export default function AdminPricingPage() {
     );
   }, [customers, q]);
 
+  // Consultation statistics
+  const pendingConsultationsCount = useMemo(
+    () => consultations.filter((c) => c.status === 'pending').length,
+    [consultations]
+  );
+  const contactedConsultationsCount = useMemo(
+    () => consultations.filter((c) => c.status === 'contacted').length,
+    [consultations]
+  );
+  const completedConsultationsCount = useMemo(
+    () => consultations.filter((c) => c.status === 'completed').length,
+    [consultations]
+  );
+
+  // Filtered consultations
+  const filteredConsultations = useMemo(() => {
+    return consultations.filter((c) => {
+      if (consultationFilter !== 'all' && c.status !== consultationFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (c.fullName || '').toLowerCase().includes(q) ||
+        (c.email || '').toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q) ||
+        (c.consultationNumber || '').toLowerCase().includes(q) ||
+        (c.cue?.shaft?.name || '').toLowerCase().includes(q) ||
+        (c.notes || '').toLowerCase().includes(q)
+      );
+    });
+  }, [consultations, consultationFilter, q]);
+
   // Quick helper to view orders from customer row
   const viewCustomerOrders = (customerEmail: string) => {
     setSearchQuery(customerEmail);
@@ -758,6 +846,49 @@ export default function AdminPricingPage() {
                     }`}
                   >
                     {orders.length}
+                  </span>
+                </div>
+              </button>
+
+              {/* Craftsman Consultations Tab */}
+              <button
+                onClick={() => {
+                  setActiveTab('consultations');
+                  setSidebarOpen(false);
+                  fetchConsultations();
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  activeTab === 'consultations'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Headphones className="w-4 h-4 shrink-0" />
+                  <span>Consultations</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {pendingConsultationsCount > 0 && (
+                    <span
+                      className={`text-[9px] font-black px-1.5 py-0.5 rounded-full flex items-center gap-0.5 ${
+                        activeTab === 'consultations'
+                          ? 'bg-slate-950 text-amber-400'
+                          : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                      }`}
+                      title={`${pendingConsultationsCount} Pending Consultations`}
+                    >
+                      <Clock className="w-2.5 h-2.5" />
+                      {pendingConsultationsCount}
+                    </span>
+                  )}
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                      activeTab === 'consultations'
+                        ? 'bg-slate-950/30 text-slate-950'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {consultations.length}
                   </span>
                 </div>
               </button>
@@ -931,6 +1062,8 @@ export default function AdminPricingPage() {
                   <span className="text-amber-400 font-bold capitalize truncate">
                     {activeTab === 'orders'
                       ? 'Customer Orders'
+                      : activeTab === 'consultations'
+                      ? 'Craftsman Consultations'
                       : activeTab === 'users'
                       ? 'Registered Users'
                       : activeTab === 'shafts'
@@ -1318,6 +1451,345 @@ export default function AdminPricingPage() {
                         </tbody>
                       </table>
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ======================================================== */}
+            {/* VIEW: CRAFTSMAN CONSULTATION REQUESTS */}
+            {/* ======================================================== */}
+            {activeTab === 'consultations' && (
+              <div className="space-y-6">
+                {/* Consultations Summary KPIs */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Total Requests
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-white font-mono">{consultations.length}</span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                      <Headphones className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-amber-400 uppercase tracking-wider block">
+                        Pending Callback
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
+                        {pendingConsultationsCount}
+                      </span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                      <Clock className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-sky-400 uppercase tracking-wider block">
+                        Contacted / In Call
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-sky-400 font-mono">
+                        {contactedConsultationsCount}
+                      </span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">
+                        Completed Sessions
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
+                        {completedConsultationsCount}
+                      </span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Filter and Refresh Bar */}
+                <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {(
+                      [
+                        { id: 'all', label: 'All Requests', count: consultations.length },
+                        { id: 'pending', label: 'Pending Callback', count: pendingConsultationsCount },
+                        { id: 'contacted', label: 'Contacted', count: contactedConsultationsCount },
+                        { id: 'completed', label: 'Completed', count: completedConsultationsCount },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setConsultationFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                          consultationFilter === f.id
+                            ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                            : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>{f.label}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                            consultationFilter === f.id ? 'bg-slate-950/30 text-slate-950' : 'bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {f.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={fetchConsultations}
+                      disabled={loadingConsultations}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-600 text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 transition"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loadingConsultations ? 'animate-spin text-amber-400' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Consultations Cards List */}
+                {loadingConsultations && consultations.length === 0 ? (
+                  <div className="p-12 text-center rounded-2xl bg-slate-800/40 border border-slate-700/80">
+                    <Loader2 className="w-8 h-8 animate-spin text-amber-500 mx-auto mb-3" />
+                    <p className="text-sm font-semibold text-slate-300">Loading consultation requests...</p>
+                  </div>
+                ) : filteredConsultations.length === 0 ? (
+                  <div className="p-12 text-center rounded-2xl bg-slate-800/40 border border-slate-700/80">
+                    <Headphones className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                    <h3 className="text-base font-bold text-white mb-1">No Consultations Found</h3>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto">
+                      {q
+                        ? `No consultation requests matching "${q}". Try clearing your search.`
+                        : 'No customers have requested a craftsman consultation session in this status filter yet.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredConsultations.map((c) => {
+                      const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
+                      const whatsappText = encodeURIComponent(
+                        `Hi ${c.fullName}, thank you for requesting a Craftsman Consultation with Master Cue (${c.consultationNumber}). I have your custom cue design on my workshop screen and would love to talk through your specifications.`
+                      );
+                      const whatsappUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${whatsappText}` : null;
+
+                      return (
+                        <div
+                          key={c.id}
+                          className="p-5 rounded-2xl bg-slate-800/70 border border-slate-700/80 hover:border-slate-600 transition shadow-lg space-y-4"
+                        >
+                          {/* Card Header */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-700/60">
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono text-sm font-black text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                                {c.consultationNumber}
+                              </span>
+                              <div>
+                                <h3 className="text-base font-black text-white">{c.fullName}</h3>
+                                <p className="text-[11px] text-slate-400 flex items-center gap-2">
+                                  <span>Requested: {new Date(c.createdAt).toLocaleDateString()}</span>
+                                  <span>•</span>
+                                  <span>{new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Status Selector */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-slate-400">Status:</span>
+                              <select
+                                value={c.status}
+                                disabled={updatingConsultationId === c.id}
+                                onChange={(e) =>
+                                  handleUpdateConsultationStatus(c.id, e.target.value as any, c.adminNotes)
+                                }
+                                className={`text-xs font-bold rounded-xl px-3 py-1.5 border transition cursor-pointer ${
+                                  c.status === 'completed'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                    : c.status === 'contacted'
+                                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                                    : c.status === 'cancelled'
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                    : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                }`}
+                              >
+                                <option value="pending" className="bg-slate-900 text-white">Pending Callback</option>
+                                <option value="contacted" className="bg-slate-900 text-white">Contacted / In Call</option>
+                                <option value="completed" className="bg-slate-900 text-white">Completed Session</option>
+                                <option value="cancelled" className="bg-slate-900 text-white">Cancelled</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          {/* Contact Details & Quick Actions */}
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Contact Box */}
+                            <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                Contact & Availability
+                              </span>
+                              <div className="space-y-1.5 text-xs">
+                                <div className="flex items-center gap-2 text-slate-200">
+                                  <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                  <span className="font-mono">{c.phone}</span>
+                                </div>
+                                <div className="flex items-center gap-2 text-slate-300">
+                                  <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="truncate">{c.email}</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 capitalize">
+                                    Method: {c.preferredMethod.replace('_', ' ')}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 capitalize">
+                                    Slot: {c.preferredTime}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Action Buttons */}
+                              <div className="pt-2 flex flex-wrap gap-1.5">
+                                {whatsappUrl && (
+                                  <a
+                                    href={whatsappUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1.5 transition shadow"
+                                    title="Open WhatsApp chat with prefilled cue greeting"
+                                  >
+                                    <MessageSquare className="w-3.5 h-3.5" />
+                                    <span>WhatsApp Direct</span>
+                                  </a>
+                                )}
+                                <a
+                                  href={`tel:${c.phone}`}
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 transition border border-slate-700"
+                                >
+                                  <Phone className="w-3.5 h-3.5 text-amber-400" />
+                                  <span>Call</span>
+                                </a>
+                                <a
+                                  href={`mailto:${c.email}?subject=${encodeURIComponent(`Master Cue Consultation - ${c.consultationNumber}`)}`}
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 transition border border-slate-700"
+                                >
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>Email</span>
+                                </a>
+                              </div>
+                            </div>
+
+                            {/* Attached Cue Configuration */}
+                            <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                  Attached Cue Design
+                                </span>
+                                {c.estimatedPrice !== undefined && (
+                                  <span className="text-xs font-black font-mono text-amber-400">
+                                    Est. £{Number(c.estimatedPrice).toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {c.cue ? (
+                                <div className="space-y-1 text-xs">
+                                  <div className="font-semibold text-slate-200">
+                                    {c.cue.shaft?.name || 'Bespoke Shaft'} • {c.cue.length?.name || "57'"} • {formatCueWeight(c.cue.weight)}
+                                  </div>
+                                  <div className="text-[11px] text-slate-400">
+                                    Joint: {c.cue.buttJoint?.name || 'None (1-Piece)'}
+                                    {c.cue.endButtJoin ? ' • Thread Fitted' : ''}
+                                    {c.cue.dome ? ' • Dome Fitted' : ''}
+                                  </div>
+                                  {c.cue.largeSpliceMaterial && (
+                                    <div className="text-[11px] text-amber-400/90 font-medium">
+                                      {c.cue.largeSplices || 4}-Way {c.cue.largeSpliceMaterial.name}
+                                    </div>
+                                  )}
+                                  {c.cue.case && c.cue.case.id !== 'case_none' && (
+                                    <div className="text-[10px] text-emerald-400 font-medium">
+                                      Bundle: {c.cue.case.name}
+                                    </div>
+                                  )}
+                                  {c.cue.engraving && (
+                                    <div className="text-[10px] text-amber-300 font-mono">
+                                      Engraved: &quot;{c.cue.engraving}&quot;
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-slate-500 italic">No cue attached to request.</p>
+                              )}
+                            </div>
+
+                            {/* Discussion Topics & Questions */}
+                            <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                Topics & Customer Notes
+                              </span>
+                              {c.topics && c.topics.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {c.topics.map((t, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-amber-300 border border-slate-700"
+                                    >
+                                      {t}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {c.notes ? (
+                                <p className="text-xs text-slate-300 italic bg-slate-950/60 p-2.5 rounded-lg border border-slate-800">
+                                  &quot;{c.notes}&quot;
+                                </p>
+                              ) : (
+                                <p className="text-xs text-slate-500 italic">No specific questions entered.</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Admin Workshop Notes */}
+                          <div className="pt-1 border-t border-slate-700/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <div className="flex-1 min-w-[240px] flex items-center gap-2">
+                              <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                                Craftsman Notes:
+                              </span>
+                              <input
+                                type="text"
+                                defaultValue={c.adminNotes || ''}
+                                placeholder="Add notes after speaking with customer (press Enter to save)..."
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleUpdateConsultationStatus(c.id, c.status, (e.target as HTMLInputElement).value);
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  if (e.target.value !== (c.adminNotes || '')) {
+                                    handleUpdateConsultationStatus(c.id, c.status, e.target.value);
+                                  }
+                                }}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

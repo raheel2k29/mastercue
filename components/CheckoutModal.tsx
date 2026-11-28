@@ -33,6 +33,7 @@ interface CheckoutModalProps {
   onClose: () => void;
   cue: CueConfiguration;
   customer?: { id: string; email: string; fullName: string; phone?: string; shippingAddress?: any } | null;
+  onOpenConsultation?: () => void;
   price: {
     total: number;
     shaftPrice: number;
@@ -61,6 +62,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   cue,
   price,
   customer,
+  onOpenConsultation,
 }) => {
   // Form fields
   const [fullName, setFullName] = useState('');
@@ -1005,9 +1007,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 {/* Special Crafting Notes */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Special Crafting / Balance Preferences (Optional)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700">
+                      Special Crafting / Balance Preferences (Optional)
+                    </label>
+                    {onOpenConsultation && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenConsultation();
+                        }}
+                        className="text-[10.5px] font-semibold text-amber-700 hover:text-amber-900 underline cursor-pointer"
+                      >
+                        Talk with our craftsman →
+                      </button>
+                    )}
+                  </div>
                   <textarea
                     rows={2}
                     value={notes}

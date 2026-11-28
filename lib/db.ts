@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { PricingConfig } from '@/types/admin';
 import { OrderRecord, OrderStatus } from '@/types/order';
 import { CustomerRecord } from '@/types/customer';
+import { ConsultationRecord, CreateConsultationPayload } from '@/types/consultation';
 import { getDefaultPricingConfig } from './defaultPricing';
 
 export interface AdminUserRecord {
@@ -60,11 +61,16 @@ function getCustomersFile(): string {
   return path.join(getDataDir(), 'customers.json');
 }
 
+function getConsultationsFile(): string {
+  return path.join(getDataDir(), 'consultations.json');
+}
+
 // In-memory fallback caches
 let memoryUsers: AdminUserRecord[] | null = null;
 let memoryPricing: PricingConfig | null = null;
 let memoryOrders: OrderRecord[] | null = null;
 let memoryCustomers: CustomerRecord[] | null = null;
+let memoryConsultations: ConsultationRecord[] | null = null;
 
 // Database Connection Pool for PostgreSQL (Supabase / Neon / Railway / AWS RDS)
 declare global {
@@ -186,6 +192,26 @@ async function initPgTables(pool: Pool) {
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
       CREATE INDEX IF NOT EXISTS idx_customers_email ON customers (email);
+
+      CREATE TABLE IF NOT EXISTS consultation_requests (
+        id VARCHAR(64) PRIMARY KEY,
+        consultation_number VARCHAR(32) UNIQUE NOT NULL,
+        full_name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        phone VARCHAR(64) NOT NULL,
+        preferred_method VARCHAR(32) DEFAULT 'phone',
+        preferred_time VARCHAR(32) DEFAULT 'anytime',
+        topics JSONB,
+        notes TEXT,
+        cue_configuration JSONB NOT NULL,
+        estimated_price NUMERIC(10, 2) NOT NULL DEFAULT 0,
+        status VARCHAR(32) DEFAULT 'pending',
+        admin_notes TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_consultations_created_at ON consultation_requests (created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_consultations_number ON consultation_requests (consultation_number);
 
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id VARCHAR(64);
     `);
@@ -900,4 +926,201 @@ export async function getCustomerOrders(email: string, customerId?: string): Pro
   return getLocalOrders().filter(
     (o) => o.customer.email.toLowerCase() === lower || (customerId && o.customerId === customerId)
   );
+}
+
+// ==========================================
+// CONSULTATION REQUESTS REPOSITORY
+// ==========================================
+
+function mapRowToConsultation(row: any): ConsultationRecord {
+  let cue = row.cue_configuration;
+  if (typeof cue === 'string') {
+    try {
+      cue = JSON.parse(cue);
+    } catch {}
+  }
+
+  let topics = row.topics;
+  if (typeof topics === 'string') {
+    try {
+      topics = JSON.parse(topics);
+    } catch {
+      topics = [];
+    }
+  }
+
+  return {
+    id: row.id,
+    consultationNumber: row.consultation_number || row.id,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    preferredMethod: row.preferred_method || 'phone',
+    preferredTime: row.preferred_time || 'anytime',
+    topics: Array.isArray(topics) ? topics : [],
+    notes: row.notes || '',
+    cue,
+    estimatedPrice: parseFloat(row.estimated_price) || 0,
+    status: row.status || 'pending',
+    adminNotes: row.admin_notes || '',
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
+  };
+}
+
+export function getLocalConsultations(): ConsultationRecord[] {
+  if (memoryConsultations && memoryConsultations.length > 0) {
+    return memoryConsultations;
+  }
+
+  const file = getConsultationsFile();
+  if (fs.existsSync(file)) {
+    try {
+      const content = fs.readFileSync(file, 'utf-8');
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) {
+        memoryConsultations = parsed;
+        return parsed;
+      }
+    } catch (e) {}
+  }
+
+  memoryConsultations = [];
+  return [];
+}
+
+export async function saveConsultationRequest(
+  payload: CreateConsultationPayload
+): Promise<ConsultationRecord> {
+  const id = `consult_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  const consultationNumber = `MC-C${Math.floor(100000 + Math.random() * 900000)}`;
+  const now = new Date().toISOString();
+
+  const record: ConsultationRecord = {
+    id,
+    consultationNumber,
+    fullName: payload.fullName.trim(),
+    email: payload.email.trim().toLowerCase(),
+    phone: payload.phone.trim(),
+    preferredMethod: payload.preferredMethod || 'phone',
+    preferredTime: payload.preferredTime || 'anytime',
+    topics: payload.topics || [],
+    notes: payload.notes || '',
+    cue: payload.cue,
+    estimatedPrice: Number(payload.estimatedPrice) || 0,
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      await executeQueryWithRetry(
+        `INSERT INTO consultation_requests (
+          id, consultation_number, full_name, email, phone,
+          preferred_method, preferred_time, topics, notes,
+          cue_configuration, estimated_price, status, admin_notes,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())`,
+        [
+          record.id,
+          record.consultationNumber,
+          record.fullName,
+          record.email,
+          record.phone,
+          record.preferredMethod,
+          record.preferredTime,
+          JSON.stringify(record.topics),
+          record.notes || null,
+          JSON.stringify(record.cue),
+          record.estimatedPrice,
+          record.status,
+          null,
+        ]
+      );
+      return record;
+    } catch (err: any) {
+      console.error('PostgreSQL saveConsultationRequest failed:', err?.message);
+    }
+  }
+
+  // Fallback to local file / memory
+  try {
+    const list = getLocalConsultations();
+    list.unshift(record);
+    memoryConsultations = list;
+    fs.writeFileSync(getConsultationsFile(), JSON.stringify(list, null, 2), 'utf-8');
+  } catch (err: any) {
+    console.warn('Consultation disk write skipped:', err?.message);
+  }
+
+  return record;
+}
+
+export async function getAllConsultationRequests(): Promise<ConsultationRecord[]> {
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      const res = await executeQueryWithRetry(
+        'SELECT * FROM consultation_requests ORDER BY created_at DESC'
+      );
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapRowToConsultation);
+      }
+    } catch (err: any) {
+      console.error('PostgreSQL getAllConsultationRequests failed:', err?.message);
+    }
+  }
+
+  return getLocalConsultations();
+}
+
+export async function updateConsultationStatus(
+  id: string,
+  status: string,
+  adminNotes?: string
+): Promise<ConsultationRecord | null> {
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      let query: string;
+      let params: any[];
+      if (adminNotes !== undefined) {
+        query =
+          'UPDATE consultation_requests SET status = $1, admin_notes = $2, updated_at = NOW() WHERE id = $3 OR consultation_number = $3 RETURNING *';
+        params = [status, adminNotes, id];
+      } else {
+        query =
+          'UPDATE consultation_requests SET status = $1, updated_at = NOW() WHERE id = $2 OR consultation_number = $2 RETURNING *';
+        params = [status, id];
+      }
+
+      const res = await executeQueryWithRetry(query, params);
+      if (res.rows && res.rows.length > 0) {
+        return mapRowToConsultation(res.rows[0]);
+      }
+    } catch (err: any) {
+      console.error('PostgreSQL updateConsultationStatus failed:', err?.message);
+    }
+  }
+
+  // Local fallback
+  const list = getLocalConsultations();
+  const idx = list.findIndex((c) => c.id === id || c.consultationNumber === id);
+  if (idx !== -1) {
+    list[idx].status = status as any;
+    if (adminNotes !== undefined) list[idx].adminNotes = adminNotes;
+    list[idx].updatedAt = new Date().toISOString();
+    memoryConsultations = list;
+    try {
+      fs.writeFileSync(getConsultationsFile(), JSON.stringify(list, null, 2), 'utf-8');
+    } catch {}
+    return list[idx];
+  }
+
+  return null;
 }
