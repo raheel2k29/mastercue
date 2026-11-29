@@ -43,11 +43,15 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center px-4 selection:bg-amber-500 selection:text-white">
       <div className="max-w-md w-full space-y-6">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 items-center justify-center text-2xl shadow-lg shadow-amber-500/10 mb-2">
-            🎱
+        <div className="text-center space-y-3">
+          <div className="inline-flex w-24 h-24 items-center justify-center mx-auto mb-1">
+            <img
+              src="/images/mastercue-emblem.png"
+              alt="Master Cue Emblem"
+              className="w-full h-full object-contain filter drop-shadow-2xl"
+            />
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white">
+          <h1 className="text-2xl font-black tracking-tight text-white flex items-center justify-center gap-2">
             MASTER CUE <span className="text-amber-500 font-mono text-sm uppercase px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">ADMIN</span>
           </h1>
           <p className="text-xs text-slate-400">

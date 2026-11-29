@@ -854,8 +854,12 @@ export default function AdminPricingPage() {
           {/* Brand Area */}
           <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-xl shadow-inner shadow-amber-500/20">
-                🎱
+              <div className="w-10 h-10 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center p-1 shadow-inner">
+                <img
+                  src="/images/mastercue-emblem.png"
+                  alt="Master Cue"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">

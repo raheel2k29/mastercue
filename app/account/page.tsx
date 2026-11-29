@@ -122,8 +122,12 @@ export default function CustomerAccountPage() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white font-black text-lg shadow-sm group-hover:scale-105 transition-transform">
-              🎱
+            <div className="relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
             <div>
               <span className="text-base font-black tracking-tight text-slate-900 flex items-center gap-1.5">

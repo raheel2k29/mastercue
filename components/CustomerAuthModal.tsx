@@ -206,8 +206,12 @@ export function CustomerAuthModal({
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white text-base shadow-sm">
-              🎱
+            <div className="relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
             <div>
               <h3 className="text-base font-black text-slate-900 tracking-tight flex items-center gap-1.5">

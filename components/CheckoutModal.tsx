@@ -299,8 +299,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/80">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 font-extrabold text-xs">
-              MC
+            <div className="relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight">

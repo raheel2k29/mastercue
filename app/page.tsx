@@ -228,16 +228,20 @@ function CueCustomizerContent() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
         <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand Logo & Title */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white font-black text-base sm:text-lg shadow-sm shrink-0">
-              🎱
+          <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 min-w-0">
+            <div className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue Official Emblem"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
             <div className="flex flex-col justify-center min-w-0">
               <span className="font-extrabold text-xs sm:text-base tracking-tight text-slate-950 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap leading-tight">
                 MASTER CUE <span className="text-amber-800 font-mono text-[9px] sm:text-xs font-semibold px-1 sm:px-2 py-0.5 rounded bg-amber-50 border border-amber-200">STUDIO</span>
               </span>
               <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium whitespace-nowrap truncate max-w-[200px] sm:max-w-none leading-normal hidden md:block">
-                Bespoke Custom Pool &amp; Snooker Cues
+                Premium Handcrafted Cues • Est. 2024
               </span>
             </div>
           </div>

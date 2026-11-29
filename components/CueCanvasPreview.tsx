@@ -48,125 +48,59 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
   }, []);
 
   // Draw elegant Master Cue watermark logo in the open background space
-  const drawMasterCueWatermark = (ctx: CanvasRenderingContext2D) => {
+  const drawMasterCueWatermark = (ctx: CanvasRenderingContext2D, logoImg?: HTMLImageElement | null) => {
     ctx.save();
 
     const cx = 900;
     const cy = 485;
 
-    // Watermark palette (refined luxury slate with crisp visibility)
-    const watermarkSlate = 'rgba(71, 85, 105, 0.42)';
-    const watermarkDark = 'rgba(15, 23, 42, 0.55)';
-    const watermarkLight = 'rgba(100, 116, 139, 0.32)';
+    if (logoImg) {
+      // Draw official Master Cue logo watermark
+      ctx.save();
+      ctx.globalAlpha = 0.52; // Refined luxury watermark opacity
+      const targetW = 480;
+      const targetH = (logoImg.naturalHeight / logoImg.naturalWidth) * targetW;
+      ctx.drawImage(logoImg, cx - targetW / 2, cy - targetH / 2, targetW, targetH);
+      ctx.restore();
+    } else {
+      // Fallback elegant watermark palette
+      const watermarkSlate = 'rgba(71, 85, 105, 0.42)';
+      const watermarkDark = 'rgba(15, 23, 42, 0.55)';
+      const watermarkLight = 'rgba(100, 116, 139, 0.32)';
 
-    // 1. Crossed Cues Emblem
-    ctx.save();
-    ctx.translate(cx, cy - 85);
+      // 1. Crossed Cues Emblem
+      ctx.save();
+      ctx.translate(cx, cy - 85);
 
-    // Crossed Cue Shafts
-    ctx.strokeStyle = watermarkSlate;
-    ctx.lineWidth = 4.5;
-    ctx.lineCap = 'round';
+      // Crossed Cue Shafts
+      ctx.strokeStyle = watermarkSlate;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
 
-    // Shaft 1: bottom-left to top-right
-    ctx.beginPath();
-    ctx.moveTo(-140, 75);
-    ctx.lineTo(140, -75);
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-140, 75);
+      ctx.lineTo(140, -75);
+      ctx.stroke();
 
-    // Shaft 2: bottom-right to top-left
-    ctx.beginPath();
-    ctx.moveTo(140, 75);
-    ctx.lineTo(-140, -75);
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(140, 75);
+      ctx.lineTo(-140, -75);
+      ctx.stroke();
 
-    // Butt sections (thicker hardwood butts at lower ends)
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-140, 75);
-    ctx.lineTo(-95, 51);
-    ctx.moveTo(140, 75);
-    ctx.lineTo(95, 51);
-    ctx.stroke();
+      ctx.restore();
 
-    // Brass ferrules & tips at upper ends
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = watermarkDark;
-    ctx.beginPath();
-    ctx.moveTo(125, -67);
-    ctx.lineTo(140, -75);
-    ctx.moveTo(-125, -67);
-    ctx.lineTo(-140, -75);
-    ctx.stroke();
+      // 2. Main Brand Title: "MASTER CUE"
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = watermarkDark;
+      ctx.font = '700 62px "Cinzel", "Georgia", "Times New Roman", serif';
+      ctx.fillText('M A S T E R   C U E', cx, cy + 22);
 
-    // Center Medallion Badge
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    ctx.strokeStyle = watermarkSlate;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Inner decorative ring
-    ctx.strokeStyle = watermarkLight;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Monogram "M" inside medallion
-    ctx.fillStyle = watermarkDark;
-    ctx.font = '700 24px "Cinzel", "Georgia", serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('M', 0, 2);
-
-    // Flanking Heraldic Stars
-    ctx.fillStyle = watermarkSlate;
-    ctx.font = '20px sans-serif';
-    ctx.fillText('★', -65, -3);
-    ctx.fillText('★', 65, -3);
-
-    ctx.restore();
-
-    // 2. Main Brand Title: "MASTER CUE"
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = watermarkDark;
-    ctx.font = '700 62px "Cinzel", "Georgia", "Times New Roman", serif';
-    ctx.fillText('M A S T E R   C U E', cx, cy + 22);
-
-    // 3. Elegant Horizontal Accent Lines with Diamond Center
-    ctx.strokeStyle = watermarkLight;
-    ctx.lineWidth = 2;
-
-    // Left accent line
-    ctx.beginPath();
-    ctx.moveTo(cx - 300, cy + 68);
-    ctx.lineTo(cx - 70, cy + 68);
-    ctx.stroke();
-
-    // Center diamond motif
-    ctx.fillStyle = watermarkSlate;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + 62);
-    ctx.lineTo(cx + 6, cy + 68);
-    ctx.lineTo(cx, cy + 74);
-    ctx.lineTo(cx - 6, cy + 68);
-    ctx.closePath();
-    ctx.fill();
-
-    // Right accent line
-    ctx.beginPath();
-    ctx.moveTo(cx + 70, cy + 68);
-    ctx.lineTo(cx + 300, cy + 68);
-    ctx.stroke();
-
-    // 4. Subtitle: "HAND CRAFTED · CUSTOM MADE ENGLAND"
-    ctx.fillStyle = watermarkSlate;
-    ctx.font = '600 20px "Roboto", "Helvetica Neue", sans-serif';
-    ctx.fillText('HAND CRAFTED  ·  CUSTOM MADE ENGLAND', cx, cy + 100);
+      // 3. Subtitle: "HAND CRAFTED · CUSTOM MADE ENGLAND"
+      ctx.fillStyle = watermarkSlate;
+      ctx.font = '600 20px "Roboto", "Helvetica Neue", sans-serif';
+      ctx.fillText('HAND CRAFTED  ·  CUSTOM MADE ENGLAND', cx, cy + 100);
+    }
 
     ctx.restore();
   };
@@ -196,6 +130,12 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
 
       const loaded = await Promise.all(layerPromises);
 
+      // Preload official Master Cue logo watermark
+      let logoImg: HTMLImageElement | null = null;
+      try {
+        logoImg = await loadImage('/images/mastercue-logo.png');
+      } catch {}
+
       // Clear Canvas
       ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
@@ -207,7 +147,7 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
           // Draw Pristine Studio Background (Made in England flag in top-right, clean backdrop)
           ctx.drawImage(item.img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
           // Draw Master Cue background logo watermark
-          drawMasterCueWatermark(ctx);
+          drawMasterCueWatermark(ctx, logoImg);
         } else if (item.layer.label === 'ENGRAVING' && item.layer.extra) {
           // Draw the engraving disc image first
           ctx.drawImage(item.img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);

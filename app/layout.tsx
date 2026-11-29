@@ -2,8 +2,13 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'MasterCue Studio | Custom Pool & Snooker Cue Builder',
-  description: 'Design and customize your bespoke MasterCue snooker and pool cue with real-time visual layer preview.',
+  title: 'Master Cue | Premium Handcrafted Cues • Est. 2024',
+  description: 'Design and customize your bespoke Master Cue snooker and pool cue with real-time visual layer preview.',
+  icons: {
+    icon: '/favicon.png',
+    shortcut: '/favicon.ico',
+    apple: '/logo-icon.png',
+  },
 };
 
 export default function RootLayout({
