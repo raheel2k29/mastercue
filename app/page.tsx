@@ -229,7 +229,7 @@ function CueCustomizerContent() {
         <div className="max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand Logo & Title */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 min-w-0">
-            <div className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0">
+            <div className="relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center shrink-0">
               <img
                 src="/images/mastercue-emblem.png"
                 alt="Master Cue Official Emblem"

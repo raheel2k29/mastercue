@@ -181,8 +181,12 @@ function CustomerAuthContent() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white font-black text-lg shadow-sm group-hover:scale-105 transition-transform">
-              🎱
+            <div className="relative w-11 h-11 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
             <div>
               <span className="text-base font-black tracking-tight text-slate-900 flex items-center gap-1.5">
@@ -211,8 +215,15 @@ function CustomerAuthContent() {
       {/* Main Container */}
       <main className="flex-1 flex flex-col justify-center items-center px-4 py-12">
         <div className="max-w-md w-full space-y-6">
-          {/* Card Top Intro */}
-          <div className="text-center space-y-1.5">
+          {/* Card Top Intro with Official Emblem */}
+          <div className="text-center space-y-3">
+            <div className="w-20 h-20 mx-auto relative flex items-center justify-center">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue Official Emblem"
+                className="w-full h-full object-contain filter drop-shadow-md"
+              />
+            </div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">
               Customer Portal
             </h1>

@@ -57,8 +57,8 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
     if (logoImg) {
       // Draw official Master Cue logo watermark
       ctx.save();
-      ctx.globalAlpha = 0.52; // Refined luxury watermark opacity
-      const targetW = 480;
+      ctx.globalAlpha = 0.72; // Crisp luxury watermark opacity
+      const targetW = 500;
       const targetH = (logoImg.naturalHeight / logoImg.naturalWidth) * targetW;
       ctx.drawImage(logoImg, cx - targetW / 2, cy - targetH / 2, targetW, targetH);
       ctx.restore();
@@ -160,8 +160,8 @@ export const CueCanvasPreview: React.FC<CueCanvasPreviewProps> = ({ cue }) => {
 
             // 1. Subtle crest
             ctx.fillStyle = '#6b5e51';
-            ctx.font = '22px sans-serif';
-            ctx.fillText('★ 🎱 ★', 2050, 485);
+            ctx.font = '700 20px "Cinzel", serif';
+            ctx.fillText('★ MC ★', 2050, 485);
 
             // 2. "MASTER CUE" brand title
             ctx.fillStyle = '#1c1917';

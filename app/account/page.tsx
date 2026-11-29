@@ -122,7 +122,7 @@ export default function CustomerAccountPage() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="relative w-11 h-11 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <img
                 src="/images/mastercue-emblem.png"
                 alt="Master Cue"
@@ -165,17 +165,26 @@ export default function CustomerAccountPage() {
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8 flex-1">
         {/* Customer Welcome Hero */}
         <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold font-mono">
-              <User className="w-3.5 h-3.5 text-amber-600" />
-              <span>Customer Account Verified</span>
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 shadow-xs">
+              <img
+                src="/images/mastercue-emblem.png"
+                alt="Master Cue"
+                className="w-full h-full object-contain filter drop-shadow-xs"
+              />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Welcome back, {customer?.fullName}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Registered Email: <span className="text-slate-800 font-semibold">{customer?.email}</span>
-            </p>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold font-mono">
+                <User className="w-3.5 h-3.5 text-amber-600" />
+                <span>Customer Account Verified</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Welcome back, {customer?.fullName}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Registered Email: <span className="text-slate-800 font-semibold">{customer?.email}</span>
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
