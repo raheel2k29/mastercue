@@ -46,8 +46,19 @@ import {
   Headphones,
   MessageSquare,
   Video,
+  Camera,
+  UploadCloud,
+  Trash2,
+  Edit3,
+  Plus,
+  Star,
+  Eye,
+  Image as ImageIcon,
+  Tag,
 } from 'lucide-react';
 import { ConsultationRecord } from '@/types/consultation';
+import { ShowcaseCue, CreateShowcasePayload } from '@/types/showcase';
+import { ShowcaseUploadModal } from '@/components/ShowcaseUploadModal';
 
 export default function AdminPricingPage() {
   const router = useRouter();
@@ -75,14 +86,19 @@ export default function AdminPricingPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'orders' | 'consultations' | 'users' | 'shafts' | 'splices' | 'joints' | 'cases' | 'plates' | 'simulator'
+    'orders' | 'consultations' | 'showcase' | 'users' | 'shafts' | 'splices' | 'joints' | 'cases' | 'plates' | 'simulator'
   >('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
+  const [showcaseCues, setShowcaseCues] = useState<ShowcaseCue[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [loadingConsultations, setLoadingConsultations] = useState(false);
+  const [loadingShowcase, setLoadingShowcase] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadingCue, setUploadingCue] = useState(false);
+  const [showcaseCategoryFilter, setShowcaseCategoryFilter] = useState<string>('all');
   const [selectedOrder, setSelectedOrder] = useState<OrderRecord | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [updatingConsultationId, setUpdatingConsultationId] = useState<string | null>(null);
@@ -269,6 +285,61 @@ export default function AdminPricingPage() {
     }
   };
 
+  // Fetch showcase custom builds
+  const fetchShowcaseCues = async () => {
+    try {
+      setLoadingShowcase(true);
+      const res = await fetch(`/api/admin/showcase?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.cues)) {
+        setShowcaseCues(data.cues);
+      }
+    } catch (err) {
+      console.error('Failed to fetch showcase cues:', err);
+    } finally {
+      setLoadingShowcase(false);
+    }
+  };
+
+  // Toggle featured showcase cue
+  const handleToggleFeaturedShowcase = async (id: string, currentFeatured: boolean) => {
+    try {
+      const res = await fetch('/api/admin/showcase', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, isFeatured: !currentFeatured }),
+      });
+      const data = await res.json();
+      if (data.success && data.cue) {
+        setShowcaseCues((prev) => prev.map((c) => (c.id === id ? data.cue : c)));
+      }
+    } catch (err) {
+      console.error('Failed to toggle featured cue:', err);
+    }
+  };
+
+  // Delete showcase cue
+  const handleDeleteShowcase = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this custom cue build from the showcase gallery?')) return;
+    try {
+      const res = await fetch(`/api/admin/showcase?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (data.success) {
+        setShowcaseCues((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch (err) {
+      console.error('Failed to delete showcase cue:', err);
+    }
+  };
+
   // Auth check on mount
   useEffect(() => {
     const checkAuthAndLoad = async () => {
@@ -284,7 +355,13 @@ export default function AdminPricingPage() {
         if (meData.dbStatus) {
           setDbStatus(meData.dbStatus);
         }
-        await Promise.all([loadConfig(), fetchOrders(), fetchCustomers(), fetchConsultations()]);
+        await Promise.all([
+          loadConfig(),
+          fetchOrders(),
+          fetchCustomers(),
+          fetchConsultations(),
+          fetchShowcaseCues(),
+        ]);
       } catch (e) {
         router.push('/admin/login');
       } finally {
@@ -893,6 +970,37 @@ export default function AdminPricingPage() {
                 </div>
               </button>
 
+              {/* Recent Builds Showcase Tab */}
+              <button
+                id="admin-nav-showcase-btn"
+                onClick={() => {
+                  setActiveTab('showcase');
+                  setSidebarOpen(false);
+                  fetchShowcaseCues();
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  activeTab === 'showcase'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Camera className="w-4 h-4 shrink-0" />
+                  <span>Recent Builds</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                      activeTab === 'showcase'
+                        ? 'bg-slate-950/30 text-slate-950'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {showcaseCues.length}
+                  </span>
+                </div>
+              </button>
+
               {/* Registered Users Tab */}
               <button
                 onClick={() => {
@@ -1064,6 +1172,8 @@ export default function AdminPricingPage() {
                       ? 'Customer Orders'
                       : activeTab === 'consultations'
                       ? 'Craftsman Consultations'
+                      : activeTab === 'showcase'
+                      ? 'Recent Builds Showcase'
                       : activeTab === 'users'
                       ? 'Registered Users'
                       : activeTab === 'shafts'
@@ -1790,6 +1900,242 @@ export default function AdminPricingPage() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ======================================================== */}
+            {/* VIEW: RECENT BUILDS SHOWCASE MANAGEMENT */}
+            {/* ======================================================== */}
+            {activeTab === 'showcase' && (
+              <div className="space-y-6">
+                {/* Showcase Summary KPIs & Action */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Total Custom Builds
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-white font-mono">{showcaseCues.length}</span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                      <Camera className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-amber-400 uppercase tracking-wider block">
+                        Featured on Storefront
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
+                        {showcaseCues.filter((c) => c.isFeatured).length}
+                      </span>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                      <Star className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Quick Action
+                      </span>
+                      <button
+                        type="button"
+                        id="admin-upload-cue-btn"
+                        onClick={() => setShowUploadModal(true)}
+                        className="mt-1 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Upload New Cue</span>
+                      </button>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400">
+                      <UploadCloud className="w-5 h-5" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Filter and Search Bar */}
+                <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {(
+                      [
+                        { id: 'all', label: 'All Builds' },
+                        { id: 'Snooker', label: 'Snooker' },
+                        { id: 'English Pool', label: 'English Pool' },
+                        { id: 'featured', label: 'Featured Only' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setShowcaseCategoryFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                          showcaseCategoryFilter === f.id
+                            ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                            : 'bg-slate-900/80 text-slate-400 hover:text-white hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>{f.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={fetchShowcaseCues}
+                      disabled={loadingShowcase}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-600 text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 transition"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loadingShowcase ? 'animate-spin text-amber-400' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowUploadModal(true)}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Upload Build</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Showcase Cards Grid */}
+                {loadingShowcase && showcaseCues.length === 0 ? (
+                  <div className="p-12 text-center rounded-2xl bg-slate-800/40 border border-slate-700/80">
+                    <Loader2 className="w-8 h-8 animate-spin text-amber-500 mx-auto mb-3" />
+                    <p className="text-sm font-semibold text-slate-300">Loading showcase custom cues...</p>
+                  </div>
+                ) : showcaseCues.length === 0 ? (
+                  <div className="p-12 text-center rounded-2xl bg-slate-800/40 border border-slate-700/80">
+                    <Camera className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                    <h3 className="text-base font-bold text-white mb-1">No Custom Cues Uploaded Yet</h3>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto mb-4">
+                      Upload photographs and specifications of custom cues crafted in your workshop to inspire customers.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowUploadModal(true)}
+                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Upload First Build</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {showcaseCues
+                      .filter((c) => {
+                        if (showcaseCategoryFilter === 'featured') return c.isFeatured;
+                        if (showcaseCategoryFilter === 'all') return true;
+                        return c.tags?.some((t) => t.toLowerCase().includes(showcaseCategoryFilter.toLowerCase()));
+                      })
+                      .map((c) => (
+                        <div
+                          key={c.id}
+                          className="bg-slate-800/70 border border-slate-700/80 rounded-2xl overflow-hidden shadow-lg hover:border-slate-600 transition flex flex-col justify-between group"
+                        >
+                          <div>
+                            {/* Image Header with Featured Toggle */}
+                            <div className="relative aspect-[16/10] bg-slate-950 overflow-hidden border-b border-slate-700/60">
+                              <img
+                                src={c.imageUrl}
+                                alt={c.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                              <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap max-w-[80%]">
+                                {c.isFeatured && (
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-500 text-slate-950 shadow flex items-center gap-1">
+                                    <Star className="w-3 h-3 fill-slate-950" />
+                                    <span>Featured</span>
+                                  </span>
+                                )}
+                                {c.tags?.map((t, i) => (
+                                  <span
+                                    key={i}
+                                    className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900/80 backdrop-blur text-slate-200 border border-slate-700"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleFeaturedShowcase(c.id, Boolean(c.isFeatured))}
+                                title={c.isFeatured ? 'Remove from Featured' : 'Mark as Featured'}
+                                className={`absolute top-3 right-3 p-1.5 rounded-xl backdrop-blur transition shadow cursor-pointer ${
+                                  c.isFeatured
+                                    ? 'bg-amber-500 text-slate-950'
+                                    : 'bg-slate-900/70 text-slate-400 hover:text-white'
+                                }`}
+                              >
+                                <Star className={`w-4 h-4 ${c.isFeatured ? 'fill-slate-950' : ''}`} />
+                              </button>
+                            </div>
+
+                            {/* Card Body */}
+                            <div className="p-4 space-y-3">
+                              <div>
+                                <h3 className="text-sm font-black text-white">{c.title}</h3>
+                                {c.subtitle && (
+                                  <p className="text-[11px] text-amber-400/90 font-medium">{c.subtitle}</p>
+                                )}
+                                {c.playerName && (
+                                  <p className="text-[10px] text-slate-400 pt-0.5">{c.playerName} • {c.dateCrafted}</p>
+                                )}
+                              </div>
+
+                              {/* Specs Badges */}
+                              <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/60">
+                                <div className="truncate">
+                                  <span className="text-slate-500 block text-[9px] uppercase font-bold">Shaft</span>
+                                  <span className="text-slate-200 font-medium truncate">{c.specs.shaftWood}</span>
+                                </div>
+                                <div className="truncate">
+                                  <span className="text-slate-500 block text-[9px] uppercase font-bold">Joint</span>
+                                  <span className="text-slate-200 font-medium truncate">{c.specs.joint}</span>
+                                </div>
+                                <div className="truncate">
+                                  <span className="text-slate-500 block text-[9px] uppercase font-bold">Length / Weight</span>
+                                  <span className="text-slate-200 font-medium">{c.specs.length} • {c.specs.weight}</span>
+                                </div>
+                                <div className="truncate">
+                                  <span className="text-slate-500 block text-[9px] uppercase font-bold">Splices</span>
+                                  <span className="text-slate-200 font-medium truncate">{c.specs.splices || 'Plain Ebony'}</span>
+                                </div>
+                              </div>
+
+                              {c.description && (
+                                <p className="text-[11px] text-slate-400 line-clamp-2 italic">
+                                  &quot;{c.description}&quot;
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Card Footer Actions */}
+                          <div className="px-4 py-3 border-t border-slate-700/50 bg-slate-900/40 flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-500">
+                              Added {new Date(c.createdAt).toLocaleDateString()}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteShowcase(c.id)}
+                                title="Delete build"
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-300 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 )}
               </div>
@@ -3044,6 +3390,15 @@ export default function AdminPricingPage() {
           </main>
         </div>
       </div>
+
+      {/* Showcase Upload Modal */}
+      <ShowcaseUploadModal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        onCueCreated={(newCue) => {
+          setShowcaseCues((prev) => [newCue, ...prev]);
+        }}
+      />
     </div>
   );
 }

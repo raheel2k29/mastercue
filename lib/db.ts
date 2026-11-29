@@ -6,6 +6,7 @@ import { PricingConfig } from '@/types/admin';
 import { OrderRecord, OrderStatus } from '@/types/order';
 import { CustomerRecord } from '@/types/customer';
 import { ConsultationRecord, CreateConsultationPayload } from '@/types/consultation';
+import { ShowcaseCue, CreateShowcasePayload } from '@/types/showcase';
 import { getDefaultPricingConfig } from './defaultPricing';
 
 export interface AdminUserRecord {
@@ -65,12 +66,17 @@ function getConsultationsFile(): string {
   return path.join(getDataDir(), 'consultations.json');
 }
 
+function getShowcaseFile(): string {
+  return path.join(getDataDir(), 'showcase_cues.json');
+}
+
 // In-memory fallback caches
 let memoryUsers: AdminUserRecord[] | null = null;
 let memoryPricing: PricingConfig | null = null;
 let memoryOrders: OrderRecord[] | null = null;
 let memoryCustomers: CustomerRecord[] | null = null;
 let memoryConsultations: ConsultationRecord[] | null = null;
+let memoryShowcaseCues: ShowcaseCue[] | null = null;
 
 // Database Connection Pool for PostgreSQL (Supabase / Neon / Railway / AWS RDS)
 declare global {
@@ -213,6 +219,25 @@ async function initPgTables(pool: Pool) {
       CREATE INDEX IF NOT EXISTS idx_consultations_created_at ON consultation_requests (created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_consultations_number ON consultation_requests (consultation_number);
 
+      CREATE TABLE IF NOT EXISTS showcase_cues (
+        id VARCHAR(64) PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        subtitle VARCHAR(255),
+        description TEXT,
+        image_url TEXT NOT NULL,
+        gallery_images JSONB,
+        player_name VARCHAR(255),
+        date_crafted VARCHAR(64),
+        tags JSONB,
+        is_featured BOOLEAN DEFAULT false,
+        specs JSONB NOT NULL,
+        cue_config JSONB,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_showcase_created_at ON showcase_cues (created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_showcase_featured ON showcase_cues (is_featured);
+
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id VARCHAR(64);
     `);
 
@@ -234,6 +259,39 @@ async function initPgTables(pool: Pool) {
         'INSERT INTO pricing_configs (id, config, updated_at) VALUES ($1, $2, NOW())',
         ['active', JSON.stringify(defaultConfig)]
       );
+    }
+
+    // Seed default showcase cues in PostgreSQL if table is empty
+    try {
+      const showcaseCount = await pool.query('SELECT COUNT(*) FROM showcase_cues');
+      if (parseInt(showcaseCount.rows[0].count, 10) === 0) {
+        const defaultShowcase = getDefaultShowcaseCues();
+        for (const cue of defaultShowcase) {
+          await pool.query(
+            `INSERT INTO showcase_cues (
+              id, title, subtitle, description, image_url, gallery_images,
+              player_name, date_crafted, tags, is_featured, specs, cue_config,
+              created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())`,
+            [
+              cue.id,
+              cue.title,
+              cue.subtitle || null,
+              cue.description,
+              cue.imageUrl,
+              JSON.stringify(cue.galleryImages || []),
+              cue.playerName || null,
+              cue.dateCrafted || null,
+              JSON.stringify(cue.tags || []),
+              cue.isFeatured || false,
+              JSON.stringify(cue.specs),
+              cue.cueConfig ? JSON.stringify(cue.cueConfig) : null,
+            ]
+          );
+        }
+      }
+    } catch (sErr) {
+      console.warn('Showcase cues seeding notice:', sErr);
     }
 
     globalThis.__mastercue_pgInit = true;
@@ -1123,4 +1181,373 @@ export async function updateConsultationStatus(
   }
 
   return null;
+}
+
+// -------------------------------------------------------------
+// Showcase / Recent Custom Builds Data Layer
+// -------------------------------------------------------------
+
+export function getDefaultShowcaseCues(): ShowcaseCue[] {
+  return [
+    {
+      id: 'showcase_crucible_snakewood',
+      title: 'The Crucible Master Reserve',
+      subtitle: 'Bespoke 4-Splice Mexican Snakewood on 100-Year Seasoned African Ebony',
+      description:
+        'Custom-commissioned tournament snooker cue crafted from an extraordinary single billet of Master Reserve North American White Ash with 6 arrow chevrons. Hand-spliced with bookmatched Mexican Snakewood and double Sycamore & jet-black veneers, finished with our signature hand-buffed organic oil sheen.',
+      imageUrl: '/cache_images/materials/Timber-Snakewood.jpg',
+      playerName: 'Crafted for Liam H., Sheffield (UK Championship Finalist)',
+      dateCrafted: 'November 2026',
+      tags: ['Snooker', 'Tournament Reserve', 'Exotic Splice', '3/4 Joint'],
+      isFeatured: true,
+      specs: {
+        shaftWood: 'Professional Ash (Top 1% Master Reserve)',
+        shaftGrade: 'Professional',
+        length: '58" (147cm)',
+        weight: '18.2 oz (516g)',
+        tipSize: '9.6mm Century Pro G3',
+        tipType: 'Century Pro G3',
+        ferrule: 'Aviation Grade Titanium',
+        buttWood: 'Solid African Gaboon Ebony',
+        joint: '3/4 Quick-Release Brass Joint',
+        splices: '4-Way Bookmatched Mexican Snakewood',
+        veneers: 'Double Sycamore & Jet Black',
+        engraving: 'L. HODGSON • CRUCIBLE 147',
+        caseName: 'Pro Aluminium Flight Case (Silver/Black)',
+      },
+      cueConfig: {
+        largeSplices: 4,
+        endButtJoin: true,
+        engraving: 'L. HODGSON • CRUCIBLE 147',
+      },
+      createdAt: '2026-11-20T10:00:00.000Z',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+    },
+    {
+      id: 'showcase_regency_amboyna',
+      title: 'The Regency Single-Piece Amboyna',
+      subtitle: 'Traditional 1-Piece Hand-Spliced with Golden Amboyna Burl',
+      description:
+        'Designed for purists who demand continuous vibrational feedback from tip to bumper. Perfectly balanced at 17 inches with genuine burled Amboyna and subtle lemonwood veneers. Zero joint deflection and sublime resonance.',
+      imageUrl: '/cache_images/materials/Timber-Cocobola.jpg',
+      playerName: 'Crafted for Marcus V., Bristol',
+      dateCrafted: 'October 2026',
+      tags: ['1-Piece', 'Snooker', 'Amboyna Burl', 'Traditional'],
+      isFeatured: true,
+      specs: {
+        shaftWood: 'Executive Ash (Top 5% Selection)',
+        shaftGrade: 'Executive',
+        length: '57" (145cm)',
+        weight: '17.9 oz (507g)',
+        tipSize: '9.5mm Elk-Pro Medium',
+        tipType: 'Elk-Pro',
+        ferrule: 'Machined Solid Brass',
+        buttWood: 'African Gaboon Ebony',
+        joint: 'Single Piece (No Joint)',
+        splices: '4-Way Rare Amboyna Burl',
+        veneers: 'Sycamore & Lemonwood Double Veneer',
+        engraving: 'REGENCY BESPOKE',
+      },
+      cueConfig: {
+        largeSplices: 4,
+        endButtJoin: false,
+        engraving: 'REGENCY BESPOKE',
+      },
+      createdAt: '2026-10-15T14:30:00.000Z',
+      updatedAt: '2026-10-15T14:30:00.000Z',
+    },
+    {
+      id: 'showcase_apex_canadian_maple',
+      title: 'The Apex Canadian Maple Specialist',
+      subtitle: 'Dense Silk-Grain Canadian Maple with Brazilian Kingwood Splices',
+      description:
+        'Custom built for an English 8-ball tour professional requiring maximum forward stiffness and low-deflection spin control. Features a tapered butt section with exotic Brazilian Kingwood and royal blue accent veneers.',
+      imageUrl: '/cache_images/materials/Timber-Kingwood.jpg',
+      playerName: 'Crafted for Callum R., Birmingham (National 8-Ball Tour)',
+      dateCrafted: 'November 2026',
+      tags: ['English Pool', 'Canadian Maple', 'Kingwood', '8-Ball'],
+      isFeatured: true,
+      specs: {
+        shaftWood: 'Canadian Hard Rock Maple',
+        shaftGrade: 'Maple',
+        length: '56.5" (144cm)',
+        weight: '17.4 oz (493g)',
+        tipSize: '8.5mm Taom Fusion',
+        tipType: 'Taom Fusion',
+        ferrule: 'Stainless Steel Micro Ferrule',
+        buttWood: 'Select Gaboon Ebony',
+        joint: '3/4 Precision Vacuum Joint + Threaded End Butt',
+        splices: '4-Way Brazilian Kingwood',
+        veneers: 'Electric Blue & Jet Black',
+        engraving: 'CALLUM • APEX 8',
+        caseName: 'Heritage Leatherette 3/4 Case',
+      },
+      cueConfig: {
+        largeSplices: 4,
+        endButtJoin: true,
+        engraving: 'CALLUM • APEX 8',
+      },
+      createdAt: '2026-11-10T12:00:00.000Z',
+      updatedAt: '2026-11-10T12:00:00.000Z',
+    },
+    {
+      id: 'showcase_heritage_thuya_burr',
+      title: 'The Heritage Thuya Burr & Cocobolo',
+      subtitle: 'Double-Splice Masterwork with 8-Point Exotic Hand Splicing',
+      description:
+        'An extraordinary exhibition-grade build incorporating Moroccan Thuya Burr lower points and Mexican Cocobolo upper splices. Fitted with a solid brass engraved disc and an accompanying matching 6-inch mini butt.',
+      imageUrl: '/cache_images/materials/Timber-ThuyaBurr.jpg',
+      playerName: 'Crafted for David W., Edinburgh',
+      dateCrafted: 'October 2026',
+      tags: ['Exhibition Grade', 'Thuya Burr', 'Cocobolo', 'Snooker'],
+      isFeatured: false,
+      specs: {
+        shaftWood: 'Professional Ash',
+        shaftGrade: 'Professional',
+        length: '58" (147cm)',
+        weight: '18.4 oz (521g)',
+        tipSize: '9.7mm Century Pro G4',
+        tipType: 'Century Pro G4',
+        ferrule: 'Machined Brass',
+        buttWood: 'African Gaboon Ebony',
+        joint: '3/4 Butt Joint + End Butt Extension',
+        splices: 'Moroccan Thuya Burr & Cocobolo',
+        veneers: 'Triple Veneer (Black / White / Red)',
+        engraving: 'D. WATSON • HERITAGE',
+      },
+      cueConfig: {
+        largeSplices: 4,
+        endButtJoin: true,
+        engraving: 'D. WATSON • HERITAGE',
+      },
+      createdAt: '2026-10-02T16:45:00.000Z',
+      updatedAt: '2026-10-02T16:45:00.000Z',
+    },
+  ];
+}
+
+export function getLocalShowcaseCues(): ShowcaseCue[] {
+  if (memoryShowcaseCues && memoryShowcaseCues.length > 0) {
+    return memoryShowcaseCues;
+  }
+  const showcaseFile = getShowcaseFile();
+  if (fs.existsSync(showcaseFile)) {
+    try {
+      const content = fs.readFileSync(showcaseFile, 'utf-8');
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        memoryShowcaseCues = parsed;
+        return parsed;
+      }
+    } catch {}
+  }
+  // Initialize with default showcase cues
+  const defaults = getDefaultShowcaseCues();
+  memoryShowcaseCues = defaults;
+  try {
+    fs.writeFileSync(showcaseFile, JSON.stringify(defaults, null, 2), 'utf-8');
+  } catch {}
+  return defaults;
+}
+
+export function mapRowToShowcase(row: any): ShowcaseCue {
+  const specs = typeof row.specs === 'string' ? JSON.parse(row.specs) : row.specs || {};
+  const tags = typeof row.tags === 'string' ? JSON.parse(row.tags) : row.tags || [];
+  const galleryImages =
+    typeof row.gallery_images === 'string' ? JSON.parse(row.gallery_images) : row.gallery_images || [];
+  const cueConfig =
+    typeof row.cue_config === 'string' ? JSON.parse(row.cue_config) : row.cue_config || undefined;
+
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle || undefined,
+    description: row.description || '',
+    imageUrl: row.image_url,
+    galleryImages,
+    playerName: row.player_name || undefined,
+    dateCrafted: row.date_crafted || undefined,
+    tags,
+    isFeatured: Boolean(row.is_featured),
+    specs,
+    cueConfig,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+  };
+}
+
+export async function getAllShowcaseCues(): Promise<ShowcaseCue[]> {
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      const res = await executeQueryWithRetry(
+        'SELECT * FROM showcase_cues ORDER BY is_featured DESC, created_at DESC'
+      );
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapRowToShowcase);
+      }
+    } catch (err: any) {
+      console.error('PostgreSQL getAllShowcaseCues failed:', err?.message);
+    }
+  }
+
+  return getLocalShowcaseCues();
+}
+
+export async function saveShowcaseCue(payload: CreateShowcasePayload): Promise<ShowcaseCue> {
+  const id = `showcase_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const now = new Date().toISOString();
+
+  const record: ShowcaseCue = {
+    id,
+    title: payload.title.trim(),
+    subtitle: payload.subtitle?.trim() || undefined,
+    description: payload.description.trim(),
+    imageUrl: payload.imageUrl,
+    galleryImages: payload.galleryImages || [],
+    playerName: payload.playerName?.trim() || undefined,
+    dateCrafted: payload.dateCrafted?.trim() || undefined,
+    tags: payload.tags || [],
+    isFeatured: Boolean(payload.isFeatured),
+    specs: payload.specs,
+    cueConfig: payload.cueConfig,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      await executeQueryWithRetry(
+        `INSERT INTO showcase_cues (
+          id, title, subtitle, description, image_url, gallery_images,
+          player_name, date_crafted, tags, is_featured, specs, cue_config,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())`,
+        [
+          record.id,
+          record.title,
+          record.subtitle || null,
+          record.description,
+          record.imageUrl,
+          JSON.stringify(record.galleryImages),
+          record.playerName || null,
+          record.dateCrafted || null,
+          JSON.stringify(record.tags),
+          record.isFeatured,
+          JSON.stringify(record.specs),
+          record.cueConfig ? JSON.stringify(record.cueConfig) : null,
+        ]
+      );
+      return record;
+    } catch (err: any) {
+      console.error('PostgreSQL saveShowcaseCue failed:', err?.message);
+    }
+  }
+
+  // Local file fallback
+  try {
+    const list = getLocalShowcaseCues();
+    list.unshift(record);
+    memoryShowcaseCues = list;
+    fs.writeFileSync(getShowcaseFile(), JSON.stringify(list, null, 2), 'utf-8');
+  } catch (err: any) {
+    console.warn('Showcase cue disk write skipped:', err?.message);
+  }
+
+  return record;
+}
+
+export async function updateShowcaseCue(
+  id: string,
+  updates: Partial<ShowcaseCue>
+): Promise<ShowcaseCue | null> {
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      // Fetch existing
+      const existingRes = await executeQueryWithRetry(
+        'SELECT * FROM showcase_cues WHERE id = $1',
+        [id]
+      );
+      if (existingRes.rows && existingRes.rows.length > 0) {
+        const existing = mapRowToShowcase(existingRes.rows[0]);
+        const merged: ShowcaseCue = {
+          ...existing,
+          ...updates,
+          updatedAt: new Date().toISOString(),
+        };
+
+        const res = await executeQueryWithRetry(
+          `UPDATE showcase_cues SET
+            title = $1, subtitle = $2, description = $3, image_url = $4,
+            gallery_images = $5, player_name = $6, date_crafted = $7,
+            tags = $8, is_featured = $9, specs = $10, cue_config = $11,
+            updated_at = NOW()
+          WHERE id = $12 RETURNING *`,
+          [
+            merged.title,
+            merged.subtitle || null,
+            merged.description,
+            merged.imageUrl,
+            JSON.stringify(merged.galleryImages || []),
+            merged.playerName || null,
+            merged.dateCrafted || null,
+            JSON.stringify(merged.tags || []),
+            merged.isFeatured,
+            JSON.stringify(merged.specs),
+            merged.cueConfig ? JSON.stringify(merged.cueConfig) : null,
+            id,
+          ]
+        );
+        if (res.rows && res.rows.length > 0) {
+          return mapRowToShowcase(res.rows[0]);
+        }
+      }
+    } catch (err: any) {
+      console.error('PostgreSQL updateShowcaseCue failed:', err?.message);
+    }
+  }
+
+  // Local fallback
+  const list = getLocalShowcaseCues();
+  const idx = list.findIndex((c) => c.id === id);
+  if (idx !== -1) {
+    list[idx] = {
+      ...list[idx],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    memoryShowcaseCues = list;
+    try {
+      fs.writeFileSync(getShowcaseFile(), JSON.stringify(list, null, 2), 'utf-8');
+    } catch {}
+    return list[idx];
+  }
+
+  return null;
+}
+
+export async function deleteShowcaseCue(id: string): Promise<boolean> {
+  const pool = getPgPool();
+  if (pool) {
+    try {
+      await initPgTables(pool);
+      await executeQueryWithRetry('DELETE FROM showcase_cues WHERE id = $1', [id]);
+    } catch (err: any) {
+      console.error('PostgreSQL deleteShowcaseCue failed:', err?.message);
+    }
+  }
+
+  // Local file fallback
+  const list = getLocalShowcaseCues();
+  const filtered = list.filter((c) => c.id !== id);
+  memoryShowcaseCues = filtered;
+  try {
+    fs.writeFileSync(getShowcaseFile(), JSON.stringify(filtered, null, 2), 'utf-8');
+  } catch {}
+  return true;
 }

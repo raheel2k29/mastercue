@@ -13,6 +13,8 @@ import { CustomizerOptions } from '@/components/CustomizerOptions';
 import { CheckoutModal } from '@/components/CheckoutModal';
 import { CustomerAuthModal } from '@/components/CustomerAuthModal';
 import { ConsultationModal } from '@/components/ConsultationModal';
+import { ShowcaseModal } from '@/components/ShowcaseModal';
+import { ShowcaseCue } from '@/types/showcase';
 import { PricingProvider, usePricing } from '@/context/PricingContext';
 import {
   Sparkles,
@@ -31,6 +33,8 @@ import {
   Zap,
   X,
   Headphones,
+  Camera,
+  CheckCircle2,
 } from 'lucide-react';
 
 function CueCustomizerContent() {
@@ -43,6 +47,8 @@ function CueCustomizerContent() {
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showConsultationModal, setShowConsultationModal] = useState(false);
+  const [showShowcaseModal, setShowShowcaseModal] = useState(false);
+  const [showcaseLoadedToast, setShowcaseLoadedToast] = useState<string | null>(null);
   const [customer, setCustomer] = useState<{ id: string; email: string; fullName: string } | null>(null);
   const [highlightShaftTrigger, setHighlightShaftTrigger] = useState(0);
 
@@ -147,6 +153,75 @@ function CueCustomizerContent() {
     }
   };
 
+  // Load a completed custom cue from the workshop showcase gallery into Studio
+  const handleApplyShowcaseCue = (showcaseCue: ShowcaseCue) => {
+    setCue((prev) => {
+      const base = getDefaultCue();
+
+      // Match shaft timber
+      let selectedShaft = catalog.shafts.find((s) =>
+        s.name.toLowerCase().includes(showcaseCue.specs.shaftWood.toLowerCase())
+      );
+      if (!selectedShaft) {
+        if (showcaseCue.specs.shaftWood.toLowerCase().includes('maple')) {
+          selectedShaft = catalog.shafts.find((s) => s.name.toLowerCase().includes('maple'));
+        } else if (showcaseCue.specs.shaftWood.toLowerCase().includes('pro')) {
+          selectedShaft = catalog.shafts.find((s) => s.name.toLowerCase().includes('professional'));
+        } else if (showcaseCue.specs.shaftWood.toLowerCase().includes('executive')) {
+          selectedShaft = catalog.shafts.find((s) => s.name.toLowerCase().includes('executive'));
+        }
+      }
+      if (!selectedShaft) selectedShaft = catalog.shafts[0];
+
+      // Match joint style
+      let selectedJoint = prev.buttJoint;
+      if (
+        showcaseCue.specs.joint.toLowerCase().includes('single') ||
+        showcaseCue.specs.joint.toLowerCase().includes('no joint') ||
+        showcaseCue.specs.joint.toLowerCase().includes('1-piece')
+      ) {
+        selectedJoint = CUE_JOINTS.find((j) => j.name.toLowerCase().includes('no joint')) || CUE_JOINTS[0];
+      } else if (showcaseCue.specs.joint.toLowerCase().includes('3/4')) {
+        selectedJoint = CUE_JOINTS.find((j) => j.name.toLowerCase().includes('3/4')) || CUE_JOINTS[1];
+      }
+
+      // Match splices
+      const splicesCount = showcaseCue.specs.splices?.includes('4-Way')
+        ? 4
+        : showcaseCue.specs.splices?.includes('1-Way')
+        ? 1
+        : 0;
+      let spliceMat = null;
+      if (splicesCount > 0 && showcaseCue.specs.splices) {
+        spliceMat =
+          catalog.splices.find((s) =>
+            showcaseCue.specs.splices!.toLowerCase().includes(s.name.toLowerCase())
+          ) || catalog.splices[0];
+      }
+
+      // Match length
+      const selectedLength =
+        catalog.lengths.find((l) =>
+          showcaseCue.specs.length.includes(l.name.replace('"', ''))
+        ) || prev.length;
+
+      return {
+        ...base,
+        shaft: selectedShaft,
+        buttJoint: selectedJoint,
+        length: selectedLength,
+        largeSplices: splicesCount,
+        largeSpliceMaterial: spliceMat,
+        endButtJoin: Boolean(showcaseCue.cueConfig?.endButtJoin),
+        engraving: showcaseCue.specs.engraving || '',
+      };
+    });
+
+    setShowShowcaseModal(false);
+    setShowcaseLoadedToast(showcaseCue.title);
+    setTimeout(() => setShowcaseLoadedToast(null), 5000);
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-20">
       {/* Top Header */}
@@ -220,6 +295,16 @@ function CueCustomizerContent() {
               <span className="hidden sm:inline">Specs</span>
             </button>
             <button
+              id="top-showcase-btn"
+              onClick={() => setShowShowcaseModal(true)}
+              title="View Examples of Recent Custom Cues Hand-Crafted in Our Workshop"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition active:scale-95 shrink-0 whitespace-nowrap cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+              <span className="hidden sm:inline">Recent Builds</span>
+              <span className="sm:hidden">Showcase</span>
+            </button>
+            <button
               id="top-talk-craftsman-btn"
               onClick={() => setShowConsultationModal(true)}
               title="Talk Through Your Custom Build with our Master Craftsman"
@@ -279,6 +364,26 @@ function CueCustomizerContent() {
                 ✕
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Loaded Showcase Build Notice */}
+        {showcaseLoadedToast && (
+          <div className="mb-4 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-emerald-950 shadow-xs animate-in fade-in duration-300">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                <strong>Design Loaded from Showcase:</strong> Loaded <em>&quot;{showcaseLoadedToast}&quot;</em> into your customizer studio. You can now tweak length, weight, or order.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowcaseLoadedToast(null)}
+              className="p-1 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              aria-label="Dismiss banner"
+            >
+              ✕
+            </button>
           </div>
         )}
 
@@ -380,6 +485,32 @@ function CueCustomizerContent() {
               >
                 <span>Book Free Call</span>
                 <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+              </button>
+            </div>
+
+            {/* Recent Custom Builds Showcase Banner */}
+            <div className="flex items-center justify-between flex-wrap gap-3 p-3.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-amber-600 flex items-center justify-center shrink-0 border border-slate-200">
+                  <Camera className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">
+                    Explore Examples of Recent Workshop Builds
+                  </span>
+                  <span className="text-[11px] text-slate-500 leading-tight block mt-0.5 truncate sm:whitespace-normal">
+                    Browse authentic cues crafted for players, view full specifications, and load designs directly into Studio.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="banner-showcase-btn"
+                onClick={() => setShowShowcaseModal(true)}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
+              >
+                <span>View Recent Builds</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -1063,6 +1194,17 @@ function CueCustomizerContent() {
         cue={cue}
         estimatedPrice={price.total}
         customer={customer}
+      />
+
+      {/* Recent Workshop Builds Showcase Modal */}
+      <ShowcaseModal
+        isOpen={showShowcaseModal}
+        onClose={() => setShowShowcaseModal(false)}
+        onApplyShowcaseCue={handleApplyShowcaseCue}
+        onOpenConsultation={() => {
+          setShowShowcaseModal(false);
+          setShowConsultationModal(true);
+        }}
       />
     </div>
   );
